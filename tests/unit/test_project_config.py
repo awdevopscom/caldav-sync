@@ -329,6 +329,22 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("summary", readme)
         self.assertIn("Releases page", readme)
 
+    def test_final_releases_open_a_pr_with_the_notes_file_using_the_release_token(self):
+        release = yaml.safe_load(read(".github/workflows/release.yml"))
+        job = release["jobs"]["notes-pr"]
+        self.assertEqual(job["needs"], ["check", "publish"])
+        self.assertEqual(job["if"], "${{ !contains(inputs.version, '-') }}")
+        self.assertEqual(job["env"]["GH_TOKEN"], "${{ secrets.RELEASE_NOTES_TOKEN }}")
+        run = "\n".join(s.get("run", "") for s in job["steps"])
+        self.assertIn('release-notes/$VERSION.md', run)
+        self.assertIn("gh pr create", run)
+        self.assertNotIn("${{", run)  # inputs reach the shell through env only
+
+    def test_release_notes_directory_is_documented(self):
+        readme = read("README.md")
+        self.assertIn("release-notes/", readme)
+        self.assertIn("RELEASE_NOTES_TOKEN", readme)
+
 
 if __name__ == "__main__":
     unittest.main()
