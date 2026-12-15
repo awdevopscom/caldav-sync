@@ -4,10 +4,10 @@
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 0.1.2   | :white_check_mark: |
-| < 0.1.2 | :x:                |
+| 0.1.x   | :white_check_mark: |
+| < 0.1   | :x:                |
 
-Only the latest release (currently 0.1.2) receives security fixes. Please update to it before reporting an issue.
+Only the latest minor version (currently 0.1.x) receives security fixes, in its newest patch release. Please update to it before reporting an issue.
 
 ## Reporting a Vulnerability
 
