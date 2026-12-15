@@ -79,7 +79,7 @@ app() {
 # One sync cycle, the way the container runs it: render the config, discover, sync.
 sync_now() {
   app "$WORK/config" sh -c \
-    'python3 /app/render_config.py /tmp/v.config && vdirsyncer --config /tmp/v.config discover >/dev/null && vdirsyncer --config /tmp/v.config sync'
+    'python3 /app/render_config.py /tmp/v.config && python3 /app/run_vdirsyncer.py --config /tmp/v.config discover >/dev/null && python3 /app/run_vdirsyncer.py --config /tmp/v.config sync'
 }
 
 echo "Building the image"
@@ -206,6 +206,25 @@ step "edit the same event on iCloud" client edit ic icpass work uid-a "iCloud lo
 sync_now
 expect_eq "conflict: Fastmail wins on Fastmail" "Fastmail wins" "$(client show fm fmpass work)"
 expect_eq "conflict: Fastmail wins on iCloud" "Fastmail wins" "$(client show ic icpass work)"
+
+echo "Zero-length events (no end time)"
+# Fastmail stores an event whose end equals its start with no DTEND, and iCloud
+# refuses such events. The sync writes them to iCloud with DTEND = DTSTART, and
+# must not then copy that version back to Fastmail at every sync.
+step "add a zero-length event on Fastmail" client put-instant fm fmpass work uid-z "Zero length"
+sync_now
+expect_eq "sync with a zero-length event succeeds" 0 "$APP_RC"
+expect_in "iCloud gets the event with an end equal to its start" \
+  "Zero length DTEND:20270103T100000Z" "$(client ends ic icpass work)"
+expect_in "Fastmail's copy is left without an end" "Zero length -" "$(client ends fm fmpass work)"
+sync_now
+case "$APP_OUT" in
+  *Copying*) bad "the next sync copies nothing back" "$APP_OUT" ;;
+  *) ok "the next sync copies nothing back" ;;
+esac
+step "delete the zero-length event on Fastmail" client rm fm fmpass work uid-z
+sync_now
+expect_eq "the delete reaches iCloud" "Fastmail wins" "$(client show ic icpass work)"
 
 echo "Clearing a calendar (clear-calendar)"
 step "create scratch calendar on iCloud" client mkcal ic icpass scratch

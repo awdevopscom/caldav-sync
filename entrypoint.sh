@@ -90,12 +90,13 @@ while true; do
 
   # Discovery is idempotent and cheap. Running it every cycle means a provider
   # outage or bad password is logged and retried, rather than crashing the
-  # container. Its output is only shown when it fails.
-  if ! out=$(vdirsyncer --config "$RENDERED" discover 2>&1); then
+  # container. Its output is only shown when it fails. vdirsyncer runs through
+  # run_vdirsyncer.py, which adds the iCloud storage type the rendered config uses.
+  if ! out=$(python3 /app/run_vdirsyncer.py --config "$RENDERED" discover 2>&1); then
     printf '%s\n' "$out" | tee -a "$LOG"
     say "sync failed (discovery), retrying in ${INTERVAL}s"
     python3 /app/notify.py fail "discovery failed: $(printf '%s' "$out" | tail -5)" 2>&1 | tee -a "$LOG" || true
-  elif out=$(vdirsyncer --config "$RENDERED" sync 2>&1); then
+  elif out=$(python3 /app/run_vdirsyncer.py --config "$RENDERED" sync 2>&1); then
     [ -n "$out" ] && printf '%s\n' "$out" | tee -a "$LOG"
     date +%s > "$STAMP"
     say "sync ok"

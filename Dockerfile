@@ -17,7 +17,8 @@ RUN adduser -D -u 10001 -H -s /sbin/nologin caldav \
  && chown caldav:caldav /data /logs /backups
 
 COPY scripts/settings.py scripts/render_config.py scripts/list_calendars.py \
-     scripts/clear_calendar.py scripts/backup.py scripts/notify.py /app/
+     scripts/clear_calendar.py scripts/backup.py scripts/notify.py \
+     scripts/run_vdirsyncer.py scripts/icloud_items.py /app/
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY --chmod=0755 healthcheck.sh /app/healthcheck.sh
 

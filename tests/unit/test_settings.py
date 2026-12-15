@@ -233,6 +233,13 @@ class RenderTests(unittest.TestCase):
     def test_status_path_is_where_clear_calendar_looks_for_sync_state(self):
         self.assertIn(f'status_path = "{settings.DEFAULT_STATUS_DIR}/"', self.render())
 
+    def test_icloud_uses_the_storage_that_adds_missing_end_times(self):
+        text = self.render()
+        fastmail = text.split("[storage fastmail]")[1].split("[")[0]
+        icloud = text.split("[storage icloud]")[1].split("[")[0]
+        self.assertIn('type = "caldav"', fastmail)
+        self.assertIn('type = "icloud_caldav"', icloud)
+
     def test_both_storages_carry_their_url_and_credentials(self):
         text = self.render()
         self.assertIn('[storage fastmail]', text)
