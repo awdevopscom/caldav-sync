@@ -202,6 +202,13 @@ class ComposeAndDockerfileTests(unittest.TestCase):
     def test_base_image_is_pinned_by_digest(self):
         self.assertRegex(read("Dockerfile"), r"(?m)^FROM python:[\w.-]+@sha256:[0-9a-f]{64}$")
 
+    def test_readme_update_steps_use_the_dockerfile_base_image(self):
+        base = re.search(r"(?m)^FROM (python:[\w.-]+)@", read("Dockerfile")).group(1)
+        section = read("README.md").split("## Updating the software", 1)[1].split("\n## ", 1)[0]
+        named = set(re.findall(r"python:[\w.-]+", section))
+        self.assertTrue(named, "README 'Updating the software' names no python image")
+        self.assertEqual(named, {base})
+
     def test_every_dependency_is_pinned_with_hashes(self):
         self.assertIn("--require-hashes -r /tmp/requirements.txt", read("Dockerfile"))
         requirements = read("requirements.txt")
