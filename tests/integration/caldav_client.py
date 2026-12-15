@@ -4,9 +4,11 @@ Radicale test server. Standard library only; runs inside a python:3.12 container
 
   mkcal USER PASSWORD CALENDAR
   put USER PASSWORD CALENDAR UID SUMMARY
+  put-instant USER PASSWORD CALENDAR UID SUMMARY   # timed, no DTEND (as Fastmail stores end = start)
   edit USER PASSWORD CALENDAR UID SUMMARY
   rm USER PASSWORD CALENDAR UID
   show USER PASSWORD CALENDAR        # prints the SUMMARY of every event, sorted
+  ends USER PASSWORD CALENDAR        # prints "SUMMARY DTEND-line" per event, sorted ("-" if none)
 
 Exits non-zero if the server rejects a request.
 """
@@ -50,12 +52,12 @@ def must(status, what):
         sys.exit(f"{what}: server returned HTTP {status}")
 
 
-def ics(uid, summary):
+def ics(uid, summary, end="DTEND:20270103T110000Z\r\n"):
     return (
         "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//test//EN\r\n"
         "BEGIN:VEVENT\r\n"
         f"UID:{uid}\r\nDTSTAMP:20260101T000000Z\r\n"
-        "DTSTART:20270103T100000Z\r\nDTEND:20270103T110000Z\r\n"
+        f"DTSTART:20270103T100000Z\r\n{end}"
         f"SUMMARY:{summary}\r\n"
         "END:VEVENT\r\nEND:VCALENDAR\r\n"
     ).encode()
@@ -81,6 +83,13 @@ def find(user, password, calendar, uid):
     sys.exit(f"no event with UID {uid} in {calendar}")
 
 
+def end_of(text):
+    for line in text.splitlines():
+        if line.startswith(("DTEND:", "DTEND;")):
+            return line
+    return "-"
+
+
 def summary_of(text):
     for line in text.splitlines():
         if line.startswith("SUMMARY:"):
@@ -104,6 +113,11 @@ def main(argv):
         status, _ = request("PUT", f"/{user}/{calendar}/{uid}.ics", user, password,
                             ics(uid, summary), "text/calendar")
         must(status, "create event")
+    elif command == "put-instant":
+        uid, summary = argv[4], argv[5]
+        status, _ = request("PUT", f"/{user}/{calendar}/{uid}.ics", user, password,
+                            ics(uid, summary, end=""), "text/calendar")
+        must(status, "create event")
     elif command == "edit":
         uid, summary = argv[4], argv[5]
         href = find(user, password, calendar, uid)
@@ -116,6 +130,9 @@ def main(argv):
     elif command == "show":
         for _, text in sorted(events(user, password, calendar), key=lambda e: summary_of(e[1])):
             print(summary_of(text))
+    elif command == "ends":
+        for _, text in sorted(events(user, password, calendar), key=lambda e: summary_of(e[1])):
+            print(summary_of(text), end_of(text))
     else:
         sys.exit(__doc__)
 

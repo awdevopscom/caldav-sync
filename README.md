@@ -218,13 +218,15 @@ logs. Nothing is checked before `docker compose up`.
   the container can't write to `backups/` (on Linux: `sudo chown -R 10001 backups`),
   or a provider can't be reached.
 - **`sync failed` with `Unknown error occurred for calendars/<name>: Not Found`:**
-  iCloud refused to save an event, and mislabels the refusal as 404. The known
-  case is a timed event with no end time: Fastmail stores events whose end equals
-  their start without a `DTEND`, and iCloud rejects those. Give the event a real
-  end time in Fastmail (or delete it), and the next sync succeeds. To find the
+  iCloud refused to save an event, and mislabels the refusal as 404. One known
+  case is handled for you: Fastmail stores events whose end equals their start
+  without an end time (`DTEND`), and iCloud refuses those, so the sync adds an
+  end equal to the start before writing them to iCloud. The event means the
+  same, and the Fastmail copy is left as it was. For any other event iCloud
+  refuses, edit or delete it in Fastmail and the next sync succeeds. To find the
   event, run the sync for that pair with debug output and look at the `PUT`
   just before the 404:
-  `docker compose run --rm --no-deps --entrypoint sh sync -c 'python3 /app/render_config.py /tmp/v && vdirsyncer -vdebug --config /tmp/v sync calendars/<name>'`.
+  `docker compose run --rm --no-deps --entrypoint sh sync -c 'python3 /app/render_config.py /tmp/v && python3 /app/run_vdirsyncer.py -vdebug --config /tmp/v sync calendars/<name>'`.
 - **`sync failed`:** the provider rejected the login or can't be reached. Check
   the username and app password in `credentials.yaml`, and check that the
   provider is up. The sync retries automatically at every interval

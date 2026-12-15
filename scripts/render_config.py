@@ -26,6 +26,9 @@ from settings import (
 )
 
 CONFLICT_RULE = {"fastmail": "a wins", "icloud": "b wins"}
+# The iCloud side uses run_vdirsyncer.py's storage, which gives timed events with
+# no end time an explicit one (iCloud refuses them otherwise).
+STORAGE_TYPE = {"fastmail": "caldav", "icloud": "icloud_caldav"}
 
 
 def render(urls, creds, pairs, conflict, metadata=True, status_path=DEFAULT_STATUS_DIR):
@@ -35,7 +38,7 @@ def render(urls, creds, pairs, conflict, metadata=True, status_path=DEFAULT_STAT
         username, password = creds[account]
         lines += [
             f"[storage {account}]",
-            'type = "caldav"',
+            f"type = {json.dumps(STORAGE_TYPE[account])}",
             f"url = {json.dumps(urls[account])}",
             f"username = {json.dumps(username)}",
             f"password = {json.dumps(password)}",

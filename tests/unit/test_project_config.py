@@ -17,7 +17,8 @@ from support import CalDAVTestCase  # must come first: it sets up sys.path
 import settings  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-SCRIPTS = ("settings.py", "render_config.py", "list_calendars.py", "clear_calendar.py", "backup.py", "notify.py")
+SCRIPTS = ("settings.py", "render_config.py", "list_calendars.py", "clear_calendar.py", "backup.py", "notify.py",
+           "run_vdirsyncer.py", "icloud_items.py")
 
 
 def read(rel):
@@ -70,7 +71,15 @@ class SettingsFilesTests(unittest.TestCase):
         entrypoint = read("entrypoint.sh")
         self.assertIn("/app/render_config.py", entrypoint)
         self.assertIn("RENDERED=/tmp/vdirsyncer.config", entrypoint)
-        self.assertIn('vdirsyncer --config "$RENDERED"', entrypoint)
+        self.assertIn('python3 /app/run_vdirsyncer.py --config "$RENDERED" discover', entrypoint)
+        self.assertIn('python3 /app/run_vdirsyncer.py --config "$RENDERED" sync', entrypoint)
+
+    def test_everything_that_syncs_goes_through_the_icloud_aware_wrapper(self):
+        # The rendered config names the "icloud_caldav" storage, which only
+        # run_vdirsyncer.py provides: plain `vdirsyncer` would refuse the config.
+        self.assertIn('STORAGE_TYPE = "icloud_caldav"', read("scripts/run_vdirsyncer.py"))
+        for name in ("entrypoint.sh", "tests/integration/run.sh", "README.md"):
+            self.assertNotRegex(read(name), r"(?<![\w/_])vdirsyncer (-v\w+ )?--config", name)
 
     def test_entrypoint_backs_up_before_it_syncs(self):
         entrypoint = read("entrypoint.sh")
