@@ -64,6 +64,26 @@ review.
 Use a short imperative summary (for example, "Retry backup when the disk is
 full"), with more detail in the body if the reason isn't obvious.
 
+## Commit signing
+
+Every commit in a pull request must be signed. Unsigned commits will not be
+merged. Signing with SSH keys needs Git 2.34 or later:
+
+```sh
+ssh-keygen -t ed25519 -C "you@example.com" -f ~/.ssh/id_ed25519_signing
+git config --global gpg.format ssh
+git config --global user.signingkey ~/.ssh/id_ed25519_signing.pub
+git config --global commit.gpgsign true
+```
+
+Add the public key (`~/.ssh/id_ed25519_signing.pub`) to GitHub under
+Settings → SSH and GPG keys, with the key type set to **Signing Key**. A key
+added only for authentication doesn't verify commits.
+
+To sign a commit you've already made, run `git commit --amend -S --no-edit`
+(or `git rebase --exec 'git commit --amend -S --no-edit -q' <base>` for several
+commits), then push again with `git push --force-with-lease`.
+
 ## Licence
 
 By contributing, you agree that your contribution is licensed under the
