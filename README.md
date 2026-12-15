@@ -260,11 +260,11 @@ Everything installed in the image is pinned, so updates are deliberate:
 - **Python packages:** edit the versions in `requirements.in`, then regenerate the
   hash-locked `requirements.txt`:
   ```sh
-  docker run --rm -v "$PWD:/w" -w /w python:3.12-slim sh -c \
+  docker run --rm -v "$PWD:/w" -w /w python:3.12-alpine sh -c \
     'pip install -q pip-tools && pip-compile -q --generate-hashes --strip-extras --no-header --output-file=requirements.txt requirements.in'
   ```
-- **Base image:** run `docker pull python:3.12-slim`, then copy the new digest from
-  `docker image inspect python:3.12-slim --format '{{index .RepoDigests 0}}'`
+- **Base image:** run `docker pull python:3.12-alpine`, then copy the new digest from
+  `docker image inspect python:3.12-alpine --format '{{index .RepoDigests 0}}'`
   into the `FROM` line of the `Dockerfile`.
 
 Then run both test suites and `docker compose up -d --build`.
