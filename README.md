@@ -311,6 +311,15 @@ test suites, tags the commit as `v1.2.0`, and pushes the image to Docker Hub as
 from any branch, so a build can be tested before it reaches `main`. It is pushed
 with its own tag only, so `latest` stays on the last full release.
 
+Each release also gets a page on the repository's GitHub **Releases page**,
+attached to its tag. The notes list every commit since the last final release
+(merge commits left out), with a link to the full diff and the `docker pull`
+command. A prerelease is compared with the last final release too, so
+`1.2.0-rc.1` shows everything heading for `1.2.0`. To add a few lines about the
+release above the commit list, fill in the optional **summary** box when you
+run the workflow (Markdown works). The same notes appear on the workflow run's
+summary page. The notes are written by `.github/scripts/release_notes.py`.
+
 One-time setup, in the repository's Settings, under Secrets and variables → Actions:
 
 - Secret `DOCKERHUB_USERNAME`: your Docker Hub username.
