@@ -5,6 +5,7 @@ import fnmatch
 import os
 import py_compile
 import re
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -217,7 +218,14 @@ class ComposeAndDockerfileTests(unittest.TestCase):
 
 class ScriptSyntaxTests(unittest.TestCase):
     def test_shell_scripts_pass_a_syntax_check(self):
-        for shell, name in (("bash", "entrypoint.sh"), ("sh", "healthcheck.sh"), ("bash", "tests/integration/run.sh")):
+        # Each script is checked with the shell its shebang names. The two
+        # runtime scripts are POSIX sh, so they're checked with sh, which the
+        # Alpine test image has. The integration script is bash-only, so it is
+        # checked with bash, and skipped where bash isn't installed.
+        checks = (("sh", "entrypoint.sh"), ("sh", "healthcheck.sh"), ("bash", "tests/integration/run.sh"))
+        for shell, name in checks:
+            if shutil.which(shell) is None:
+                continue
             result = subprocess.run([shell, "-n", os.path.join(ROOT, name)], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, f"{name}: {result.stderr}")
 
