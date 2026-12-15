@@ -2,9 +2,10 @@ name: release
 
 # Run by hand: Actions tab, "release", "Run workflow", then type the version.
 # It tests the code, tags the commit as v<version>, pushes the image to Docker
-# Hub, publishes a GitHub release whose notes list the commits since the last
-# final release, and for a final release opens a PR that adds the same notes to
-# release-notes/. Set up the secrets and variables first: see README "Releasing".
+# Hub, and publishes a GitHub release whose notes list the commits since the last
+# final release. For a final release it also opens a PR that adds the same notes
+# to release-notes/ and marks the minor version as supported in SECURITY.md.
+# Set up the secrets and variables first: see README "Releasing".
 
 on:
   workflow_dispatch:
@@ -147,8 +148,10 @@ jobs:
         with:
           fetch-depth: 0     # the notes need the history, and the new tag
 
-      - name: Write the notes
-        run: python3 .github/scripts/release_notes.py "$VERSION" "$SUMMARY" > notes.md
+      - name: Write the notes, and mark the minor version as supported
+        run: |
+          python3 .github/scripts/release_notes.py "$VERSION" "$SUMMARY" > notes.md
+          python3 .github/scripts/security_versions.py "$VERSION" SECURITY.md
 
       - name: Open a PR that adds the notes file
         run: |
@@ -166,6 +169,16 @@ jobs:
             -f message="Add release notes for v$VERSION" \
             -f content="$(base64 -w0 notes.md)" \
             -f branch="$branch" > /dev/null
+          # SECURITY.md changes only when the minor version is new, and the commit
+          # needs the blob sha of the file on the branch.
+          if ! git diff --quiet -- SECURITY.md; then
+            security_sha=$(gh api "repos/$REPO/contents/SECURITY.md?ref=$branch" --jq .sha)
+            gh api -X PUT "repos/$REPO/contents/SECURITY.md" \
+              -f message="Mark $(echo "$VERSION" | cut -d. -f1,2).x as the supported minor version" \
+              -f content="$(base64 -w0 SECURITY.md)" \
+              -f sha="$security_sha" \
+              -f branch="$branch" > /dev/null
+          fi
           gh pr create --repo "$REPO" --base main --head "$branch" \
             --title "Add release notes for v$VERSION" \
-            --body "Adds \`$file\`, written by the release workflow from the commits since the last final release. Merge it to keep the notes in the repository."
+            --body "Adds \`$file\`, written by the release workflow from the commits since the last final release. If this is a new minor version, it also updates the supported versions in \`SECURITY.md\`. Merge it to keep both in the repository."

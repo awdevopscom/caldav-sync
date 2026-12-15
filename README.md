@@ -322,7 +322,10 @@ summary page. The notes are written by `.github/scripts/release_notes.py`.
 
 A final release also gets its notes in the repository, as
 `release-notes/X.Y.Z.md`. Since `main` needs signed commits, the workflow opens a
-PR that adds the file; merge it to keep the notes. Prereleases don't get a file.
+PR that adds the file; merge it to keep the notes. The same PR marks the release's
+minor version as supported in `SECURITY.md` (for 0.1.5, the table gets `0.1.x`),
+so the table is only changed when a new minor version is released. Prereleases
+don't get a file or a table change.
 
 One-time setup, in the repository's Settings, under Secrets and variables → Actions:
 

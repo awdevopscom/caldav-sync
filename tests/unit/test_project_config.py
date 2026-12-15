@@ -339,6 +339,8 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn('release-notes/$VERSION.md', run)
         self.assertIn("gh pr create", run)
         self.assertNotIn("${{", run)  # inputs reach the shell through env only
+        self.assertIn("security_versions.py", run)
+        self.assertIn("SECURITY.md", run)
 
     def test_release_notes_directory_is_documented(self):
         readme = read("README.md")
