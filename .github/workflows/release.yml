@@ -1,8 +1,9 @@
 name: release
 
 # Run by hand: Actions tab, "release", "Run workflow", then type the version.
-# It tests the code, tags the commit as v<version>, and pushes the image to
-# Docker Hub. Set up the secrets and variables first: see README "Releasing".
+# It tests the code, tags the commit as v<version>, pushes the image to Docker
+# Hub, and publishes a GitHub release whose notes list the commits since the last
+# final release. Set up the secrets and variables first: see README "Releasing".
 
 on:
   workflow_dispatch:
@@ -10,6 +11,10 @@ on:
       version:
         description: "Version without the v, for example 1.2.0 or 1.2.0-rc.1"
         required: true
+        type: string
+      summary:
+        description: "Optional summary of the release, shown above the commit list in the release notes (Markdown)"
+        required: false
         type: string
 
 permissions:
@@ -58,12 +63,14 @@ jobs:
     needs: [check, test]
     runs-on: ubuntu-latest
     permissions:
-      contents: write        # to push the tag
+      contents: write        # to push the tag and publish the GitHub release
     env:
       VERSION: ${{ inputs.version }}
       IMAGE: ${{ vars.DOCKERHUB_IMAGE }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0     # the release notes need the history and earlier tags
 
       - name: Tag the release
         run: |
@@ -97,3 +104,23 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.tags.outputs.list }}
+
+      # Last, so a release page only appears once its image is on Docker Hub.
+      - name: Publish the release notes
+        env:
+          SUMMARY: ${{ inputs.summary }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 .github/scripts/release_notes.py "$VERSION" "$SUMMARY" > release-notes.md
+          cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$VERSION" == *-* ]]; then
+            kind=(--prerelease --latest=false)
+          else
+            kind=(--latest)
+          fi
+          # A re-run prerelease already has a release: update its notes instead.
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            gh release edit "v$VERSION" --title "v$VERSION" --notes-file release-notes.md "${kind[@]}"
+          else
+            gh release create "v$VERSION" --verify-tag --title "v$VERSION" --notes-file release-notes.md "${kind[@]}"
+          fi

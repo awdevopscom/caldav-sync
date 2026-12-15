@@ -309,6 +309,26 @@ class ReleaseWorkflowTests(unittest.TestCase):
         for name in ("release", "DOCKERHUB_USERNAME", "DOCKERHUB_TOKEN", "DOCKERHUB_IMAGE"):
             self.assertIn(name, readme)
 
+    def test_release_publishes_notes_after_the_image_is_pushed(self):
+        release = yaml.safe_load(read(".github/workflows/release.yml"))
+        summary = release[True]["workflow_dispatch"]["inputs"]["summary"]
+        self.assertFalse(summary["required"])
+        steps = release["jobs"]["publish"]["steps"]
+        self.assertEqual(steps[0]["with"]["fetch-depth"], 0)
+        names = [s.get("name") for s in steps]
+        self.assertGreater(names.index("Publish the release notes"), names.index("Build and push to Docker Hub"))
+        notes = steps[names.index("Publish the release notes")]
+        # The summary is free text: it reaches the shell only through env, never inlined.
+        self.assertEqual(notes["env"]["SUMMARY"], "${{ inputs.summary }}")
+        self.assertNotIn("${{", notes["run"])
+        self.assertIn('.github/scripts/release_notes.py "$VERSION" "$SUMMARY"', notes["run"])
+        self.assertIn("--prerelease --latest=false", notes["run"])
+
+    def test_readme_explains_the_release_notes(self):
+        readme = read("README.md")
+        self.assertIn("summary", readme)
+        self.assertIn("Releases page", readme)
+
 
 if __name__ == "__main__":
     unittest.main()
