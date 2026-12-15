@@ -303,10 +303,11 @@ also run on every pull request and on every push to `main`, through GitHub Actio
 
 Releases are made by hand from the Actions tab: open **release**, choose **Run
 workflow**, and type the version (for example `1.2.0`). The workflow checks the
-version and that it runs from `main`, runs both test suites, tags the commit as
-`v1.2.0`, and pushes the image to Docker Hub as `<image>:1.2.0` and
-`<image>:latest`. A prerelease such as `1.2.0-rc.1` is pushed with its own tag
-only, so `latest` stays on the last full release.
+version and, for a final release, that it runs from `main`. It then runs both
+test suites, tags the commit as `v1.2.0`, and pushes the image to Docker Hub as
+`<image>:1.2.0` and `<image>:latest`. A prerelease such as `1.2.0-rc.1` may run
+from any branch, so a build can be tested before it reaches `main`. It is pushed
+with its own tag only, so `latest` stays on the last full release.
 
 One-time setup, in the repository's Settings, under Secrets and variables → Actions:
 
@@ -315,9 +316,11 @@ One-time setup, in the repository's Settings, under Secrets and variables → Ac
   (create one under Account settings → Personal access tokens). Not your password.
 - Variable `DOCKERHUB_IMAGE`: the image name, for example `yourname/caldav-sync`.
 
-The tag is pushed before the image, so if the Docker Hub push fails, delete the
-tag (`git push --delete origin v1.2.0`) before you run the workflow again. It
-refuses to reuse a tag that exists.
+A prerelease is mutable: running the workflow again with the same version (for
+example `1.2.0-rc.1`) moves its tag to the new commit and replaces its image. A
+final release is never replaced, so the workflow refuses a version whose tag
+already exists. If a final release fails after its tag is pushed, delete the tag
+(`git push --delete origin v1.2.0`) and run it again with the same version.
 
 ## Things to know
 
