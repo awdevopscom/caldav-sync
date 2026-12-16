@@ -1,0 +1,23 @@
+# Weekly update PRs for the dependencies this repo pins.
+# Pip: requirements.in / requirements.txt (pip-compile output with hashes).
+# GitHub Actions: the actions used in .github/workflows.
+# Docker: the base image in the Dockerfile.
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
