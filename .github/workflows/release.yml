@@ -3,9 +3,7 @@ name: release
 # Run by hand: Actions tab, "release", "Run workflow", then type the version.
 # It tests the code, tags the commit as v<version>, pushes the image to Docker
 # Hub, and publishes a GitHub release whose notes list the commits since the last
-# final release. For a final release it also opens a PR that adds the same notes
-# to release-notes/ and marks the minor version as supported in SECURITY.md.
-# Set up the secrets and variables first: see README "Releasing".
+# final release. Set up the secrets and variables first: see README "Releasing".
 
 on:
   workflow_dispatch:
@@ -126,67 +124,3 @@ jobs:
           else
             gh release create "v$VERSION" --verify-tag --title "v$VERSION" --notes-file release-notes.md "${kind[@]}"
           fi
-
-  # A final release also gets its notes in the repository, as release-notes/X.Y.Z.md.
-  # main needs signed commits and passing checks, so the workflow can't push there.
-  # It opens a PR instead: the file is committed through the API, which GitHub signs,
-  # and the PR is opened with RELEASE_NOTES_TOKEN so that CI runs on it (a PR opened
-  # with the built-in token doesn't start any workflows). Prereleases get no file.
-  notes-pr:
-    needs: [check, publish]
-    if: ${{ !contains(inputs.version, '-') }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    env:
-      VERSION: ${{ inputs.version }}
-      SUMMARY: ${{ inputs.summary }}
-      GH_TOKEN: ${{ secrets.RELEASE_NOTES_TOKEN }}
-      REPO: ${{ github.repository }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0     # the notes need the history, and the new tag
-
-      - name: Write the notes, and mark the minor version as supported
-        run: |
-          python3 .github/scripts/release_notes.py "$VERSION" "$SUMMARY" > notes.md
-          python3 .github/scripts/security_versions.py "$VERSION" SECURITY.md
-
-      - name: Open a PR that adds the notes file
-        run: |
-          set -euo pipefail
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::error::Set the secret RELEASE_NOTES_TOKEN (see README \"Releasing\")"
-            exit 1
-          fi
-          branch="release-notes/v$VERSION"
-          file="release-notes/$VERSION.md"
-          sha=$(git rev-parse "v$VERSION^{commit}")
-          # Start the branch from the tagged commit, so the notes match the release.
-          gh api -X POST "repos/$REPO/git/refs" -f ref="refs/heads/$branch" -f sha="$sha" > /dev/null
-          # One commit with both files. GraphQL's createCommitOnBranch is the one
-          # API route that GitHub signs for a user's token: a commit made with the
-          # REST contents API is unsigned, and main rejects it.
-          python3 - "$file" "$branch" "$sha" "$VERSION" <<'PY'
-          import base64, json, os, subprocess, sys
-          path, branch, sha, version = sys.argv[1:5]
-          additions = [{"path": path, "contents": base64.b64encode(open("notes.md", "rb").read()).decode()}]
-          if subprocess.run(["git", "diff", "--quiet", "--", "SECURITY.md"]).returncode:
-              additions.append({"path": "SECURITY.md",
-                                "contents": base64.b64encode(open("SECURITY.md", "rb").read()).decode()})
-          body = {
-              "query": "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
-              "variables": {"input": {
-                  "branch": {"repositoryNameWithOwner": os.environ["REPO"], "branchName": branch},
-                  "message": {"headline": "Add release notes for v" + version},
-                  "fileChanges": {"additions": additions},
-                  "expectedHeadOid": sha,
-              }},
-          }
-          json.dump(body, open("commit.json", "w"))
-          PY
-          gh api graphql --input commit.json > /dev/null
-          gh pr create --repo "$REPO" --base main --head "$branch" \
-            --title "Add release notes for v$VERSION" \
-            --body "Adds \`$file\`, written by the release workflow from the commits since the last final release. If this is a new minor version, it also updates the supported versions in \`SECURITY.md\`. Merge it to keep both in the repository."

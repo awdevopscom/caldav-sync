@@ -320,12 +320,11 @@ release above the commit list, fill in the optional **summary** box when you
 run the workflow (Markdown works). The same notes appear on the workflow run's
 summary page. The notes are written by `.github/scripts/release_notes.py`.
 
-A final release also gets its notes in the repository, as
-`release-notes/X.Y.Z.md`. Since `main` needs signed commits, the workflow opens a
-PR that adds the file; merge it to keep the notes. The same PR marks the release's
-minor version as supported in `SECURITY.md` (for 0.1.5, the table gets `0.1.x`),
-so the table is only changed when a new minor version is released. Prereleases
-don't get a file or a table change.
+Supported versions are listed in `SECURITY.md`. That table is updated by hand, and
+only when a new minor version is released: for example, when `0.2.0` comes out,
+change the supported row to `0.2.x` and the row below it to `< 0.2`, and change the
+sentence under the table to name `0.2.x`. Patch releases of the same minor don't
+need a change.
 
 One-time setup, in the repository's Settings, under Secrets and variables → Actions:
 
@@ -333,13 +332,8 @@ One-time setup, in the repository's Settings, under Secrets and variables → Ac
 - Secret `DOCKERHUB_TOKEN`: a Docker Hub access token with read and write access
   (create one under Account settings → Personal access tokens). Not your password.
 - Variable `DOCKERHUB_IMAGE`: the image name, for example `yourname/caldav-sync`.
-- Secret `RELEASE_NOTES_TOKEN`: a fine-grained personal access token for this
-  repository, with Contents and Pull requests set to read and write. It opens the
-  release-notes PR, and a PR opened with the built-in token wouldn't run CI.
-  Under Settings → Actions → General, "Allow GitHub Actions to create and approve
-  pull requests" must also be ticked.
 
-A prerelease is mutable: running the workflow again with the same version (for
+A prerelease is mutableA prerelease is mutable: running the workflow again with the same version (for
 example `1.2.0-rc.1`) moves its tag to the new commit and replaces its image. A
 final release is never replaced, so the workflow refuses a version whose tag
 already exists. If a final release fails after its tag is pushed, delete the tag
