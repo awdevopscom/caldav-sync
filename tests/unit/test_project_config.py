@@ -309,46 +309,21 @@ class ReleaseWorkflowTests(unittest.TestCase):
         for name in ("release", "DOCKERHUB_USERNAME", "DOCKERHUB_TOKEN", "DOCKERHUB_IMAGE"):
             self.assertIn(name, readme)
 
-    def test_release_publishes_notes_after_the_image_is_pushed(self):
-        release = yaml.safe_load(read(".github/workflows/release.yml"))
-        summary = release[True]["workflow_dispatch"]["inputs"]["summary"]
-        self.assertFalse(summary["required"])
-        steps = release["jobs"]["publish"]["steps"]
-        self.assertEqual(steps[0]["with"]["fetch-depth"], 0)
-        names = [s.get("name") for s in steps]
-        self.assertGreater(names.index("Publish the release notes"), names.index("Build and push to Docker Hub"))
-        notes = steps[names.index("Publish the release notes")]
-        # The summary is free text: it reaches the shell only through env, never inlined.
-        self.assertEqual(notes["env"]["SUMMARY"], "${{ inputs.summary }}")
-        self.assertNotIn("${{", notes["run"])
-        self.assertIn('.github/scripts/release_notes.py "$VERSION" "$SUMMARY"', notes["run"])
-        self.assertIn("--prerelease --latest=false", notes["run"])
-
     def test_readme_explains_the_release_notes(self):
         readme = read("README.md")
         self.assertIn("summary", readme)
         self.assertIn("Releases page", readme)
 
-    def test_final_releases_open_a_pr_with_the_notes_file_using_the_release_token(self):
-        release = yaml.safe_load(read(".github/workflows/release.yml"))
-        job = release["jobs"]["notes-pr"]
-        self.assertEqual(job["needs"], ["check", "publish"])
-        self.assertEqual(job["if"], "${{ !contains(inputs.version, '-') }}")
-        self.assertEqual(job["env"]["GH_TOKEN"], "${{ secrets.RELEASE_NOTES_TOKEN }}")
-        run = "\n".join(s.get("run", "") for s in job["steps"])
-        self.assertIn('release-notes/$VERSION.md', run)
-        self.assertIn("gh pr create", run)
-        self.assertNotIn("${{", run)  # inputs reach the shell through env only
-        self.assertIn("security_versions.py", run)
-        # The REST contents API commits unsigned, and main rejects unsigned commits.
-        self.assertIn("createCommitOnBranch", run)
-        self.assertNotIn("contents/", run)
-        self.assertIn("SECURITY.md", run)
+    def test_release_workflow_has_no_notes_pr_or_token(self):
+        release = read(".github/workflows/release.yml")
+        self.assertNotIn("notes-pr", release)
+        self.assertNotIn("RELEASE_NOTES_TOKEN", release)
+        self.assertNotIn("security_versions", release)
 
-    def test_release_notes_directory_is_documented(self):
+    def test_readme_says_when_to_update_security_md_by_hand(self):
         readme = read("README.md")
-        self.assertIn("release-notes/", readme)
-        self.assertIn("RELEASE_NOTES_TOKEN", readme)
+        self.assertIn("SECURITY.md", readme)
+        self.assertIn("by hand", readme)
 
 
 if __name__ == "__main__":
