@@ -1,4 +1,4 @@
 vdirsyncer==0.21.0
-pyyaml==6.0.2
+pyyaml==6.0.4
 pip==26.3
 setuptools==84.2.1
