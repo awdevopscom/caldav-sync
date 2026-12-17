@@ -28,7 +28,7 @@ jobs:
       BRANCH: ${{ github.ref_name }}
       IMAGE: ${{ vars.DOCKERHUB_IMAGE }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Check the version, branch, image name and tag
         run: |
           if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
@@ -68,7 +68,7 @@ jobs:
       VERSION: ${{ inputs.version }}
       IMAGE: ${{ vars.DOCKERHUB_IMAGE }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0     # the release notes need the history and earlier tags
 
