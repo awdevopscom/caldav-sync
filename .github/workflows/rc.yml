@@ -1,0 +1,67 @@
+name: rc
+
+# Runs on every merge to main. It tests the code, then pushes the image to Docker
+# Hub as <next version>-rc, for example 0.1.7-rc. That tag is overwritten on each
+# merge, and it moves on only when a final release is cut (see release.yml and
+# .github/scripts/next_version.py). It never touches "latest", and it creates no
+# git tag or GitHub release.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Shared with release.yml, so a Docker Hub push never races another one.
+concurrency:
+  group: docker-hub
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0     # the version comes from the tags
+      - name: Work out the next version and add -rc
+        id: version
+        run: |
+          version=$(python3 .github/scripts/next_version.py patch)
+          echo "version=${version}-rc" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: version
+    uses: ./.github/workflows/tests.yml
+
+  publish:
+    needs: [version, test]
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ${{ vars.DOCKERHUB_IMAGE }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - name: Check the image name
+        run: |
+          if [ -z "$IMAGE" ]; then
+            echo "::error::Set the repository variable DOCKERHUB_IMAGE (for example yourname/caldav-sync)"
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push to Docker Hub
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.IMAGE }}:${{ env.VERSION }}

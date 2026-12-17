@@ -1,17 +1,21 @@
 name: release
 
-# Run by hand: Actions tab, "release", "Run workflow", then type the version.
-# It tests the code, tags the commit as v<version>, pushes the image to Docker
-# Hub, and publishes a GitHub release whose notes list the commits since the last
-# final release. Set up the secrets and variables first: see README "Releasing".
+# Run by hand: Actions tab, "release", "Run workflow", then choose the bump.
+# The version comes from the last final release tag (see .github/scripts/
+# next_version.py): a patch adds one, and patch 10 rolls over to the next minor.
+# The workflow tests the code, tags the commit as v<version>, pushes the image to
+# Docker Hub, and publishes a GitHub release whose notes list the commits since the
+# last final release. Set up the secrets and variables first: see README "Releasing".
 
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: "Version without the v, for example 1.2.0 or 1.2.0-rc.1"
+      bump:
+        description: "Which part of the version goes up"
         required: true
-        type: string
+        type: choice
+        default: patch
+        options: [patch, minor, major]
       summary:
         description: "Optional summary of the release, shown above the commit list in the release notes (Markdown)"
         required: false
@@ -20,24 +24,28 @@ on:
 permissions:
   contents: read
 
+# Shared with rc.yml, so a Docker Hub push never races another one.
+concurrency:
+  group: docker-hub
+  cancel-in-progress: false
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     env:
-      VERSION: ${{ inputs.version }}
+      BUMP: ${{ inputs.bump }}
       BRANCH: ${{ github.ref_name }}
       IMAGE: ${{ vars.DOCKERHUB_IMAGE }}
     steps:
-      - uses: actions/checkout@v5
-      - name: Check the version, branch, image name and tag
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0     # the version comes from the tags, the notes from the history
+      - name: Check the branch and image name
         run: |
-          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
-            echo "::error::'$VERSION' is not a version like 1.2.0 or 1.2.0-rc.1"
-            exit 1
-          fi
-          # Final releases come from main only. A prerelease (1.2.0-rc.1) may come
-          # from any branch, so a build can be tested before it reaches main.
-          if [ "$BRANCH" != "main" ] && [[ "$VERSION" != *-* ]]; then
+          # Final releases come from main only.
+          if [ "$BRANCH" != "main" ]; then
             echo "::error::Final releases come from main, not from '$BRANCH'"
             exit 1
           fi
@@ -45,14 +53,20 @@ jobs:
             echo "::error::Set the repository variable DOCKERHUB_IMAGE (for example yourname/caldav-sync)"
             exit 1
           fi
+      - name: Work out the next version
+        id: version
+        run: |
+          version=$(python3 .github/scripts/next_version.py "$BUMP")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Next version: $version"
+      - name: Refuse to replace an existing release
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # Final releases are never replaced: a tag that already exists stops the run.
           if [ -n "$(git ls-remote --tags origin "refs/tags/v$VERSION")" ]; then
-            # Prereleases are mutable: re-running one moves its tag and replaces
-            # its image. A final release is never replaced.
-            if [[ "$VERSION" != *-* ]]; then
-              echo "::error::Tag v$VERSION already exists. Final releases can't be replaced: choose a new version."
-              exit 1
-            fi
-            echo "Tag v$VERSION exists. It is a prerelease, so it will be moved to this commit."
+            echo "::error::Tag v$VERSION already exists. Check the tags: the version is worked out from the last final release."
+            exit 1
           fi
 
   test:
@@ -65,10 +79,10 @@ jobs:
     permissions:
       contents: write        # to push the tag and publish the GitHub release
     env:
-      VERSION: ${{ inputs.version }}
+      VERSION: ${{ needs.check.outputs.version }}
       IMAGE: ${{ vars.DOCKERHUB_IMAGE }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0     # the release notes need the history and earlier tags
 
@@ -76,21 +90,10 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # --force only matters for a prerelease that already has a tag (see check).
-          git tag -f -a "v$VERSION" -m "Release v$VERSION"
-          git push --force origin "refs/tags/v$VERSION"
+          git tag -a "v$VERSION" -m "Release v$VERSION"
+          git push origin "refs/tags/v$VERSION"
 
-      - name: Work out the image tags
-        id: tags
-        run: |
-          tags="$IMAGE:$VERSION"
-          # A prerelease (1.2.0-rc.1) must not become the image people get by default.
-          if [[ "$VERSION" != *-* ]]; then
-            tags="$tags,$IMAGE:latest"
-          fi
-          echo "list=$tags" >> "$GITHUB_OUTPUT"
-
-      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v4
         with:
@@ -103,7 +106,7 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ steps.tags.outputs.list }}
+          tags: ${{ env.IMAGE }}:${{ env.VERSION }},${{ env.IMAGE }}:latest
 
       # Last, so a release page only appears once its image is on Docker Hub.
       - name: Publish the release notes
@@ -113,14 +116,4 @@ jobs:
         run: |
           python3 .github/scripts/release_notes.py "$VERSION" "$SUMMARY" > release-notes.md
           cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$VERSION" == *-* ]]; then
-            kind=(--prerelease --latest=false)
-          else
-            kind=(--latest)
-          fi
-          # A re-run prerelease already has a release: update its notes instead.
-          if gh release view "v$VERSION" > /dev/null 2>&1; then
-            gh release edit "v$VERSION" --title "v$VERSION" --notes-file release-notes.md "${kind[@]}"
-          else
-            gh release create "v$VERSION" --verify-tag --title "v$VERSION" --notes-file release-notes.md "${kind[@]}"
-          fi
+          gh release create "v$VERSION" --verify-tag --latest --title "v$VERSION" --notes-file release-notes.md

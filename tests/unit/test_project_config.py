@@ -295,24 +295,41 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("test", release["jobs"]["publish"]["needs"])
         self.assertIn("workflow_call", yaml.safe_load(read(".github/workflows/tests.yml"))[True])
 
-    def test_release_checks_the_version_and_refuses_an_existing_tag(self):
+    def test_release_works_out_the_version_and_refuses_an_existing_tag(self):
         release = read(".github/workflows/release.yml")
-        self.assertIn(r"^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$", release)
+        self.assertIn('python3 .github/scripts/next_version.py "$BUMP"', release)
         self.assertIn('git ls-remote --tags origin "refs/tags/v$VERSION"', release)
 
-    def test_existing_tags_are_replaced_only_for_prereleases(self):
+    def test_existing_tags_are_never_replaced(self):
+        # Final releases can't be replaced, so the workflow never forces a tag or a push.
         release = read(".github/workflows/release.yml")
-        # The refusal must sit under the "is this a final release?" test, not just exist.
-        self.assertRegex(release, r'if \[\[ "\$VERSION" != \*-\* \]\]; then\s+echo "::error::Tag v\$VERSION already exists')
-        self.assertIn('git tag -f -a "v$VERSION"', release)
-        self.assertIn('git push --force origin "refs/tags/v$VERSION"', release)
+        self.assertNotIn("--force", release)
+        self.assertNotIn("git tag -f", release)
 
-    def test_only_final_releases_are_limited_to_main(self):
+    def test_releases_come_only_from_main(self):
         release = read(".github/workflows/release.yml")
-        self.assertIn('if [ "$BRANCH" != "main" ] && [[ "$VERSION" != *-* ]]', release)
+        self.assertIn('if [ "$BRANCH" != "main" ]', release)
 
-    def test_prereleases_do_not_move_latest(self):
-        self.assertIn('if [[ "$VERSION" != *-* ]]', read(".github/workflows/release.yml"))
+    def test_release_only_pushes_the_version_and_latest(self):
+        release = read(".github/workflows/release.yml")
+        self.assertIn("tags: ${{ env.IMAGE }}:${{ env.VERSION }},${{ env.IMAGE }}:latest", release)
+
+    def test_rc_runs_on_every_merge_to_main_and_tests_first(self):
+        rc = yaml.safe_load(read(".github/workflows/rc.yml"))
+        self.assertEqual(rc[True]["push"]["branches"], ["main"])
+        self.assertEqual(rc["jobs"]["test"]["uses"], "./.github/workflows/tests.yml")
+        self.assertIn("test", rc["jobs"]["publish"]["needs"])
+
+    def test_rc_never_moves_latest_or_makes_a_git_tag_or_release(self):
+        rc = read(".github/workflows/rc.yml")
+        self.assertNotIn(":latest", rc)
+        self.assertNotIn("git tag -", rc)  # the comments may say "git tag"; the commands mustn't
+        self.assertNotIn("git push", rc)
+        self.assertNotIn("gh release", rc)
+
+    def test_release_and_rc_share_one_docker_hub_queue(self):
+        for name in ("release", "rc"):
+            self.assertIn("group: docker-hub", read(f".github/workflows/{name}.yml"))
 
     def test_readme_documents_the_release_secrets_and_variable(self):
         readme = read("README.md")
