@@ -225,6 +225,14 @@ class ComposeAndDockerfileTests(unittest.TestCase):
         for package, version in wanted.items():
             self.assertEqual(locked.get(package), version, package)
 
+    def test_readme_lock_command_keeps_pip_and_setuptools(self):
+        # pip-compile drops pip and setuptools unless told to allow them, and
+        # then the lock test above fails for both. The README command must pass
+        # the flag, so a regenerated lock keeps them.
+        command = re.search(r"pip-compile [^\n']*requirements\.in", read("README.md"))
+        self.assertIsNotNone(command, "README names no pip-compile command")
+        self.assertIn("--allow-unsafe", command.group(0))
+
     def test_image_ships_every_script_and_a_healthcheck(self):
         dockerfile = read("Dockerfile")
         for name in SCRIPTS:
