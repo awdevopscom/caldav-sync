@@ -217,6 +217,8 @@ class ComposeAndDockerfileTests(unittest.TestCase):
         self.assertIn("pyyaml", packages)
         blocks = re.split(r"(?m)^(?=[A-Za-z])", requirements)
         for block in filter(str.strip, blocks):
+            if block.startswith("#"):  # the pip-compile header, which has no package
+                continue
             self.assertIn("--hash=sha256:", block, block.splitlines()[0])
 
     def test_requirements_lock_matches_requirements_in(self):
