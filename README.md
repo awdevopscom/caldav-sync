@@ -2,6 +2,7 @@
 
 [![License](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](https://opensource.org/licenses/BSD-3-Clause)
 [![tests](https://github.com/awdevopscom/caldav-sync/actions/workflows/tests.yml/badge.svg)](https://github.com/awdevopscom/caldav-sync/actions/workflows/tests.yml)
+[![Docker Hub](https://img.shields.io/github/v/release/awdevopscom/caldav-sync?label=Docker%20Hub)](https://hub.docker.com/r/awdevopscom/caldav-sync)
 
 Keeps named calendars in a Fastmail account two-way in sync with named
 calendars in an iCloud account, using [vdirsyncer](https://github.com/pimutils/vdirsyncer)
