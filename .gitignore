@@ -13,3 +13,28 @@ backups/
 data/
 logs/
 __pycache__/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+# Resource-fork files that macOS writes next to files on non-Mac volumes
+._*
+# Volume metadata
+.Spotlight-V100
+.Trashes
+.fseventsd
+.DocumentRevisions-V100
+.TemporaryItems
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
+.AppleDB
+.AppleDesktop
+Network Trash Folder
+Temporary Items
+
+# VS Code: per-user settings and local state. The shared workspace file
+# (caldav-sync.code-workspace) is not in this folder and stays tracked.
+.vscode/
+.history/
+*.vsix
