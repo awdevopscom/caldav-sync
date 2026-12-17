@@ -304,22 +304,31 @@ also run on every pull request and on every push to `main`, through GitHub Actio
 
 ## Releasing a version
 
-Releases are made by hand from the Actions tab: open **release**, choose **Run
-workflow**, and type the version (for example `1.2.0`). The workflow checks the
-version and, for a final release, that it runs from `main`. It then runs both
-test suites, tags the commit as `v1.2.0`, and pushes the image to Docker Hub as
-`<image>:1.2.0` and `<image>:latest`. A prerelease such as `1.2.0-rc.1` may run
-from any branch, so a build can be tested before it reaches `main`. It is pushed
-with its own tag only, so `latest` stays on the last full release.
+Versions come from the last final release tag, so nobody types one. The next
+version is the last `vX.Y.Z` tag plus one patch. When the patch would reach 10, the
+minor number goes up instead and the patch goes back to 0: after `0.1.9` comes
+`0.2.0`. `.github/scripts/next_version.py` does this, and the release workflow
+uses it too.
 
-Each release also gets a page on the repository's GitHub **Releases page**,
+A release is made by hand from the Actions tab: open **release**, choose **Run
+workflow**, and pick the bump: `patch` (the default), `minor` or `major`. The
+workflow runs from `main` only. It then runs both test suites, tags the commit as
+`v0.1.7`, and pushes the image to Docker Hub as `<image>:0.1.7` and
+`<image>:latest`.
+
+Every merge to `main` also pushes an rc image. The **rc** workflow runs the test
+suites and pushes `<image>:0.1.7-rc`, the next patch version with `-rc` added.
+That tag is overwritten on each merge, so it always holds the newest build of the
+next release. It never changes `latest`, and it gets no git tag or GitHub release.
+It moves on to the following version only once a final release is cut.
+
+Each final release also gets a page on the repository's GitHub **Releases page**,
 attached to its tag. The notes list every commit since the last final release
 (merge commits left out), with a link to the full diff and the `docker pull`
-command. A prerelease is compared with the last final release too, so
-`1.2.0-rc.1` shows everything heading for `1.2.0`. To add a few lines about the
-release above the commit list, fill in the optional **summary** box when you
-run the workflow (Markdown works). The same notes appear on the workflow run's
-summary page. The notes are written by `.github/scripts/release_notes.py`.
+command. To add a few lines about the release above the commit list, fill in the
+optional **summary** box when you run the workflow (Markdown works). The same
+notes appear on the workflow run's summary page. The notes are written by
+`.github/scripts/release_notes.py`.
 
 Supported versions are listed in `SECURITY.md`. That table is updated by hand, and
 only when a new minor version is released: for example, when `0.2.0` comes out,
