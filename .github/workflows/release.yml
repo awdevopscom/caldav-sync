@@ -39,7 +39,7 @@ jobs:
       BRANCH: ${{ github.ref_name }}
       IMAGE: ${{ vars.DOCKERHUB_IMAGE }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0     # the version comes from the tags, the notes from the history
       - name: Check the branch and image name
@@ -82,7 +82,7 @@ jobs:
       VERSION: ${{ needs.check.outputs.version }}
       IMAGE: ${{ vars.DOCKERHUB_IMAGE }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0     # the release notes need the history and earlier tags
 
