@@ -2,7 +2,7 @@
 # image. Alpine has about half the packages of the Debian slim image, so there
 # is less to patch. To update it: docker pull python:3.12-alpine, then copy the
 # new digest from `docker image inspect python:3.12-alpine --format '{{index .RepoDigests 0}}'`.
-FROM python:3.12-alpine@sha256:f78d4aeebc7903c6a445e7480e2d765dc0f67e6d235564e66f1f556172e60612
+FROM python:3.15-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
 
 # Every package, including vdirsyncer's own dependencies, is pinned with hashes
 # in requirements.txt, so a rebuild never silently changes sync behaviour.
