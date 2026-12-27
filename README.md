@@ -263,12 +263,12 @@ Everything installed in the image is pinned, so updates are deliberate:
 - **Python packages:** edit the versions in `requirements.in`, then regenerate the
   hash-locked `requirements.txt`:
   ```sh
-  docker run --rm -v "$PWD:/w" -w /w python:3.12-alpine sh -c \
+  docker run --rm -v "$PWD:/w" -w /w python:3.15-alpine sh -c \
     'pip install -q pip-tools && pip-compile -q --generate-hashes --strip-extras --allow-unsafe --output-file=requirements.txt requirements.in'
   ```
   `--allow-unsafe` keeps `pip` and `setuptools` in the lock. Without it, pip-compile drops them and the lock test fails.
-- **Base image:** run `docker pull python:3.12-alpine`, then copy the new digest from
-  `docker image inspect python:3.12-alpine --format '{{index .RepoDigests 0}}'`
+- **Base image:** run `docker pull python:3.15-alpine`, then copy the new digest from
+  `docker image inspect python:3.15-alpine --format '{{index .RepoDigests 0}}'`
   into the `FROM` line of the `Dockerfile`.
 
 Then run both test suites and `docker compose up -d --build`.

@@ -1,7 +1,7 @@
-# python:3.12-alpine, pinned by digest so a rebuild always starts from the same
+# python:3.15-alpine, pinned by digest so a rebuild always starts from the same
 # image. Alpine has about half the packages of the Debian slim image, so there
-# is less to patch. To update it: docker pull python:3.12-alpine, then copy the
-# new digest from `docker image inspect python:3.12-alpine --format '{{index .RepoDigests 0}}'`.
+# is less to patch. To update it: docker pull python:3.15-alpine, then copy the
+# new digest from `docker image inspect python:3.15-alpine --format '{{index .RepoDigests 0}}'`.
 FROM python:3.15-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
 
 # Every package, including vdirsyncer's own dependencies, is pinned with hashes
